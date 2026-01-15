@@ -1,0 +1,15 @@
+{
+  "name": "sightos",
+  "version": "1.0.0",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "set ELECTRON_ENABLE_LOGGING=1 && electron ."
+  },
+  "dependencies": {
+    "ws": "^8.14.2"
+  },
+  "devDependencies": {
+    "electron": "^25.0.0"
+  }
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>SightOS - AI Assistant</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="overlay-container">
+        <div class="header">
+            <div class="header-left">
+                <div class="logo">
+                    <i class="fas fa-eye"></i>
+                    <span>SightOS</span>
+                </div>
+                <div class="content-badge" id="contentType">Screen</div>
+            </div>
+            <div class="header-right">
+                <button class="icon-btn" id="minimizeBtn" title="Minimize">
+                    <i class="fas fa-minus"></i>
+                </button>
+                <button class="icon-btn" id="closeBtn" title="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="chat-container" id="chatContainer">
+            <div class="welcome-message">
+                <h3><i class="fas fa-robot"></i> SightOS Assistant</h3>
+                <p>I can see your screen! Ask me anything about what's visible.</p>
+                <div class="quick-actions">
+                    <button class="quick-btn" data-query="Explain this">
+                        <i class="fas fa-info-circle"></i> Explain
+                    </button>
+                    <button class="quick-btn" data-query="Summarize this page">
+                        <i class="fas fa-file-alt"></i> Summarize
+                    </button>
+                    <button class="quick-btn" data-query="Find errors">
+                        <i class="fas fa-bug"></i> Find Errors
+                    </button>
+                </div>
+            </div>
+            
+            <div class="messages" id="messages"></div>
+            
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="typing-dots">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                </div>
+                <span>AI is analyzing...</span>
+            </div>
+        </div>
+
+        <div class="input-container">
+            <div class="input-wrapper">
+                <input type="text" 
+                       id="messageInput" 
+                       placeholder="Ask about what's on your screen..." 
+                       autocomplete="off">
+                <div class="input-actions">
+                    <button class="action-btn" id="attachBtn" title="Capture area">
+                        <i class="fas fa-crop"></i>
+                    </button>
+                    <button class="action-btn" id="sendBtn" title="Send">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="hint">
+                <i class="fas fa-lightbulb"></i>
+                Press <kbd>Ctrl+Shift+Q</kbd> to focus | <kbd>Ctrl+Shift+S</kbd> to capture
+            </div>
+        </div>
+    </div>
+
+    <script src="overlay.js"></script>
+</body>
+</html>

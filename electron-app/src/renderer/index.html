@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>SightOS - Capture</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="capture-container">
+        <div class="capture-header">
+            <h2><i class="fas fa-crop-alt"></i> Select Screen Area</h2>
+            <p>Click and drag to select the area you want to analyze</p>
+        </div>
+        
+        <div class="instructions">
+            <div class="instruction-item">
+                <i class="fas fa-mouse-pointer"></i>
+                <span>Click and drag to select area</span>
+            </div>
+            <div class="instruction-item">
+                <i class="fas fa-undo"></i>
+                <span>Press ESC to cancel</span>
+            </div>
+            <div class="instruction-item">
+                <i class="fas fa-check"></i>
+                <span>Release mouse to capture</span>
+            </div>
+        </div>
+        
+        <div class="selection-info" id="selectionInfo">
+            <div>Selection: <span id="selectionSize">0x0</span></div>
+            <div>Position: <span id="selectionPosition">(0, 0)</span></div>
+        </div>
+        
+        <div class="actions">
+            <button class="btn btn-secondary" id="cancelBtn">
+                <i class="fas fa-times"></i> Cancel
+            </button>
+            <button class="btn btn-primary" id="captureBtn" disabled>
+                <i class="fas fa-camera"></i> Capture Area
+            </button>
+        </div>
+        
+        <div class="hint">
+            <i class="fas fa-lightbulb"></i>
+            Tip: You can also use <kbd>Ctrl+Shift+S</kbd> anytime to capture
+        </div>
+    </div>
+
+    <div class="selection-overlay" id="selectionOverlay"></div>
+    <div class="selection-rect" id="selectionRect"></div>
+
+    <script src="capture-ui.js"></script>
+</body>
+</html>
