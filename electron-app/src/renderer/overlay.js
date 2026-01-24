@@ -1,223 +1,334 @@
 class SightOSOverlay {
     constructor() {
-        this.backendReady = false;
-        this.initializeElements();
-        this.initializeEventListeners();
-        this.initializeElectronListeners();
-        this.conversationHistory = [];
-    }
-
-    initializeElements() {
-        this.minimizeBtn = document.getElementById('minimizeBtn');
-        this.closeBtn = document.getElementById('closeBtn');
-        this.messageInput = document.getElementById('messageInput');
-        this.sendBtn = document.getElementById('sendBtn');
-        this.attachBtn = document.getElementById('attachBtn');
-        this.messagesContainer = document.getElementById('messages');
-        this.chatContainer = document.getElementById('chatContainer');
-        this.typingIndicator = document.getElementById('typingIndicator');
-        this.contentTypeBadge = document.getElementById('contentType');
-        this.quickButtons = document.querySelectorAll('.quick-btn');
-    }
-
-    initializeEventListeners() {
-        this.minimizeBtn.addEventListener('click', () => {
-            window.electronAPI.hideOverlay();
-        });
-
-        this.closeBtn.addEventListener('click', () => {
-            window.electronAPI.hideOverlay();
-        });
-
-        this.sendBtn.addEventListener('click', () => this.sendMessage());
+        this.isPanelVisible = false;
+        this.isAnalyzing = false;
+        this.backendConnected = false;
+        this.currentSelection = null;
         
-        this.messageInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                this.sendMessage();
-            }
-        });
-
-        this.attachBtn.addEventListener('click', async () => {
-            window.electronAPI.showMain();
-            window.electronAPI.hideOverlay();
-        });
-
-        this.quickButtons.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const query = e.currentTarget.getAttribute('data-query');
-                this.messageInput.value = query;
-                this.sendMessage();
-            });
-        });
-
-        setTimeout(() => {
-            this.messageInput.focus();
-        }, 100);
+        this.init();
     }
-
-    initializeElectronListeners() {
-        window.electronAPI.onAiResponse((data) => {
-            this.hideTyping();
-            this.addMessage(data.answer || data.response, 'ai', data.references, data.content_type);
-        });
-
-        window.electronAPI.onOcrData((data) => {
-            if (data.content_type) {
-                this.contentTypeBadge.textContent = data.content_type;
-                this.updateContentTypeBadge(data.content_type);
-            }
-        });
-
-        window.electronAPI.onBackendReady(() => {
-            this.backendReady = true;
-            this.addSystemMessage('✅ Backend connected successfully! You can now ask questions.');
-        });
-
-        window.electronAPI.onBackendWarning((data) => {
-            this.addSystemMessage(`⚠ ${data.message}`);
-        });
-
-        window.electronAPI.onStartCaptureMode(() => {
-            this.addSystemMessage('Click and drag to select screen area, then ask your question.');
-        });
-
-        window.electronAPI.onFocusChatInput(() => {
-            this.messageInput.focus();
-        });
-    }
-
-    updateContentTypeBadge(contentType) {
-        const colors = {
-            'code': { bg: 'rgba(34, 197, 94, 0.15)', color: '#86efac' },
-            'error': { bg: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5' },
-            'math': { bg: 'rgba(168, 85, 247, 0.15)', color: '#d8b4fe' },
-            'mcq': { bg: 'rgba(249, 115, 22, 0.15)', color: '#fdba74' },
-            'document': { bg: 'rgba(59, 130, 246, 0.15)', color: '#93c5fd' },
-            'webpage': { bg: 'rgba(139, 92, 246, 0.15)', color: '#c4b5fd' }
+    
+    async init() {
+        console.log('Initializing SightOS Overlay...');
+        
+        // Cache DOM elements
+        this.elements = {
+            hotspot: document.getElementById('hotspot'),
+            controlPanel: document.getElementById('controlPanel'),
+            closePanel: document.getElementById('closePanel'),
+            statusDot: document.getElementById('statusDot'),
+            analyzeCodeBtn: document.getElementById('analyzeCodeBtn'),
+            analyzeErrorBtn: document.getElementById('analyzeErrorBtn'),
+            analyzeDocBtn: document.getElementById('analyzeDocBtn'),
+            settingsBtn: document.getElementById('settingsBtn'),
+            loading: document.getElementById('loading'),
+            loadingText: document.getElementById('loadingText'),
+            resultsPanel: document.getElementById('resultsPanel'),
+            resultContent: document.getElementById('resultContent'),
+            resultType: document.getElementById('resultType'),
+            resultTime: document.getElementById('resultTime'),
+            errorMessage: document.getElementById('errorMessage'),
+            errorText: document.getElementById('errorText'),
+            selectionArea: document.getElementById('selectionArea')
         };
         
-        const style = colors[contentType] || { bg: 'rgba(96, 165, 250, 0.15)', color: '#93c5fd' };
-        this.contentTypeBadge.style.background = style.bg;
-        this.contentTypeBadge.style.color = style.color;
+        // Setup event listeners
+        this.setupEventListeners();
+        
+        // Setup IPC event listeners
+        this.setupIpcListeners();
+        
+        // Check backend connection
+        await this.checkBackendConnection();
+        
+        console.log('SightOS Overlay initialized');
     }
-
-    async sendMessage() {
-        const message = this.messageInput.value.trim();
-        if (!message) return;
-
-        this.addMessage(message, 'user');
-        this.messageInput.value = '';
-        this.showTyping();
-
-        try {
-            if (!this.backendReady) {
-                setTimeout(() => {
-                    this.hideTyping();
-                    this.addMessage(
-                        "Waiting for backend connection... Please make sure Python backend is running on port 8000.",
-                        'ai'
-                    );
-                }, 1000);
-                return;
+    
+    setupEventListeners() {
+        // Hotspot click - toggle panel
+        this.elements.hotspot.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.togglePanel();
+        });
+        
+        // Close panel button
+        this.elements.closePanel.addEventListener('click', () => {
+            this.hidePanel();
+        });
+        
+        // Analysis buttons
+        this.elements.analyzeCodeBtn.addEventListener('click', () => this.analyze('code'));
+        this.elements.analyzeErrorBtn.addEventListener('click', () => this.analyze('error'));
+        this.elements.analyzeDocBtn.addEventListener('click', () => this.analyze('document'));
+        
+        // Settings button
+        this.elements.settingsBtn.addEventListener('click', () => {
+            this.showMessage('Settings will be available in a future update');
+        });
+        
+        // Close panel when clicking outside (on the overlay itself)
+        document.addEventListener('click', (e) => {
+            if (this.isPanelVisible && 
+                !this.elements.controlPanel.contains(e.target) && 
+                !this.elements.hotspot.contains(e.target)) {
+                this.hidePanel();
             }
-
-            const response = await window.electronAPI.sendToBackend({
-                query: message,
-                options: {
-                    include_references: true,
-                    detailed_explanation: message.toLowerCase().includes('explain')
-                }
-            });
-
-            // Response is handled via onAiResponse event
-            this.conversationHistory.push({
-                role: 'user',
-                content: message
-            });
+        });
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            // Escape key hides panel
+            if (e.key === 'Escape' && this.isPanelVisible) {
+                this.hidePanel();
+                e.preventDefault();
+            }
             
+            // Ctrl+Shift+C for code analysis
+            if (e.ctrlKey && e.shiftKey && e.key === 'C') {
+                this.analyze('code');
+                e.preventDefault();
+            }
+            
+            // Ctrl+Shift+E for error analysis
+            if (e.ctrlKey && e.shiftKey && e.key === 'E') {
+                this.analyze('error');
+                e.preventDefault();
+            }
+        });
+    }
+    
+    setupIpcListeners() {
+        // Overlay state (show/hide from main process)
+        window.sightOS.onOverlayState((state) => {
+            if (state.visible) {
+                this.showPanel();
+            } else {
+                this.hidePanel();
+            }
+        });
+        
+        // Analysis started
+        window.sightOS.onAnalysisStarted((data) => {
+            this.showLoading(this.getAnalysisLabel(data.type), true);
+        });
+        
+        // Analysis result
+        window.sightOS.onAnalysisResult((data) => {
+            this.showResult(data);
+        });
+        
+        // Analysis error
+        window.sightOS.onAnalysisError((data) => {
+            this.showError(data.error || 'Analysis failed');
+        });
+    }
+    
+    async checkBackendConnection() {
+        try {
+            const result = await window.sightOS.checkHealth();
+            this.backendConnected = result.success;
+            
+            if (result.success) {
+                this.elements.statusDot.classList.add('connected');
+                this.updateStatus('Connected to SightOS AI');
+            } else {
+                this.elements.statusDot.classList.remove('connected');
+                this.updateStatus('Backend not connected');
+                this.showError('Cannot connect to AI backend. Make sure Python server is running on port 8000.');
+            }
         } catch (error) {
-            this.hideTyping();
-            this.addMessage(`Error: ${error.message}`, 'ai');
-            console.error('Send error:', error);
+            console.error('Health check failed:', error);
+            this.backendConnected = false;
+            this.elements.statusDot.classList.remove('connected');
+            this.updateStatus('Connection failed');
         }
     }
-
-    addMessage(content, type, references = null, contentType = null) {
-        const messageDiv = document.createElement('div');
-        messageDiv.className = `message ${type}-message`;
+    
+    updateStatus(message) {
+        // Update UI status if needed
+        console.log('Status:', message);
+    }
+    
+    togglePanel() {
+        if (this.isPanelVisible) {
+            this.hidePanel();
+        } else {
+            this.showPanel();
+        }
+    }
+    
+    showPanel() {
+        if (this.isPanelVisible) return;
         
-        const header = document.createElement('div');
-        header.className = 'message-header';
-        header.innerHTML = type === 'user' 
-            ? '<i class="fas fa-user"></i> You'
-            : `<i class="fas fa-robot"></i> SightOS`;
+        this.isPanelVisible = true;
+        this.elements.controlPanel.classList.add('visible');
         
-        const contentDiv = document.createElement('div');
-        contentDiv.className = 'message-content';
-        contentDiv.innerHTML = this.formatMessage(content);
+        // Make overlay clickable
+        window.sightOS.setClickThrough(false);
         
-        messageDiv.appendChild(header);
-        messageDiv.appendChild(contentDiv);
+        // Hide hotspot when panel is open
+        this.elements.hotspot.classList.add('hidden');
         
-        if (references && references.length > 0) {
-            const refDiv = document.createElement('div');
-            refDiv.className = 'references';
-            refDiv.innerHTML = '<strong>References from screen:</strong>';
-            
-            references.forEach(ref => {
-                const refItem = document.createElement('div');
-                refItem.className = 'ref-item';
-                refItem.textContent = ref;
-                refDiv.appendChild(refItem);
-            });
-            
-            messageDiv.appendChild(refDiv);
+        console.log('Panel shown');
+    }
+    
+    hidePanel() {
+        if (!this.isPanelVisible) return;
+        
+        this.isPanelVisible = false;
+        this.elements.controlPanel.classList.remove('visible');
+        
+        // Make overlay click-through again
+        window.sightOS.setClickThrough(true);
+        
+        // Show hotspot again
+        setTimeout(() => {
+            this.elements.hotspot.classList.remove('hidden');
+        }, 300);
+        
+        console.log('Panel hidden');
+    }
+    
+    async analyze(type) {
+        if (!this.backendConnected) {
+            this.showError('AI backend not connected. Please start the Python server.');
+            await this.checkBackendConnection();
+            return;
         }
         
-        this.messagesContainer.appendChild(messageDiv);
-        this.scrollToBottom();
+        if (this.isAnalyzing) {
+            this.showError('Please wait for current analysis to complete');
+            return;
+        }
+        
+        this.isAnalyzing = true;
+        this.showLoading(`Capturing screen for ${this.getAnalysisLabel(type)}...`, true);
+        this.hideResults();
+        this.hideError();
+        
+        try {
+            await window.sightOS.captureAndAnalyze(type);
+        } catch (error) {
+            console.error('Analysis error:', error);
+            this.showError(error.message || 'Failed to start analysis');
+            this.isAnalyzing = false;
+            this.hideLoading();
+        }
     }
-
-    addSystemMessage(content) {
-        const systemDiv = document.createElement('div');
-        systemDiv.className = 'message system-message';
-        systemDiv.innerHTML = `
-            <div class="message-header">
-                <i class="fas fa-info-circle"></i> System
-            </div>
-            <div class="message-content">${content}</div>
-        `;
-        this.messagesContainer.appendChild(systemDiv);
-        this.scrollToBottom();
+    
+    showLoading(message, show = true) {
+        if (show) {
+            this.elements.loadingText.textContent = message;
+            this.elements.loading.classList.add('active');
+        } else {
+            this.elements.loading.classList.remove('active');
+        }
     }
-
-    formatMessage(text) {
+    
+    hideLoading() {
+        this.elements.loading.classList.remove('active');
+    }
+    
+    showResult(data) {
+        this.isAnalyzing = false;
+        this.hideLoading();
+        this.hideError();
+        
+        // Format the result
+        const result = data.result;
+        const type = data.type || 'analysis';
+        
+        let content = '';
+        
+        if (result.answer) {
+            content = result.answer;
+        } else if (result.message) {
+            content = result.message;
+        } else if (result.summary) {
+            content = result.summary;
+        } else {
+            content = JSON.stringify(result, null, 2);
+        }
+        
+        // Update UI
+        this.elements.resultType.textContent = this.getAnalysisLabel(type);
+        this.elements.resultTime.textContent = new Date().toLocaleTimeString();
+        this.elements.resultContent.innerHTML = this.formatContent(content);
+        
+        // Show results panel
+        this.elements.resultsPanel.classList.add('visible');
+        
+        // Auto-scroll to top of results
+        this.elements.resultsPanel.scrollTop = 0;
+        
+        console.log(`Analysis complete: ${type}`);
+    }
+    
+    hideResults() {
+        this.elements.resultsPanel.classList.remove('visible');
+    }
+    
+    showError(message) {
+        this.isAnalyzing = false;
+        this.hideLoading();
+        this.hideResults();
+        
+        this.elements.errorText.textContent = message;
+        this.elements.errorMessage.classList.add('visible');
+        
+        console.error('Error:', message);
+    }
+    
+    hideError() {
+        this.elements.errorMessage.classList.remove('visible');
+    }
+    
+    showMessage(message) {
+        // For simple status messages
+        this.elements.resultContent.textContent = message;
+        this.elements.resultType.textContent = 'Info';
+        this.elements.resultTime.textContent = new Date().toLocaleTimeString();
+        this.elements.resultsPanel.classList.add('visible');
+    }
+    
+    getAnalysisLabel(type) {
+        const labels = {
+            code: 'Code Analysis',
+            error: 'Error Debugging',
+            document: 'Document Reading'
+        };
+        return labels[type] || 'Analysis';
+    }
+    
+    formatContent(text) {
+        // Basic formatting for AI responses
         let formatted = text
-            .replace(/```(\w+)?\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
-            .replace(/`([^`]+)`/g, '<code>$1</code>')
-            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.+?)\*/g, '<em>$1</em>')
-            .replace(/\n/g, '<br>');
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') // Bold
+            .replace(/\*(.*?)\*/g, '<em>$1</em>') // Italic
+            .replace(/\n/g, '<br>') // Line breaks
+            .replace(/^- (.*?)(?=\n|$)/gm, '• $1<br>'); // Bullet points
         
         return formatted;
     }
-
-    showTyping() {
-        this.typingIndicator.classList.add('active');
-        this.scrollToBottom();
+    
+    // Area selection methods (for future enhancement)
+    startAreaSelection() {
+        // Implement area selection for partial screen capture
+        console.log('Area selection mode activated');
     }
-
-    hideTyping() {
-        this.typingIndicator.classList.remove('active');
-    }
-
-    scrollToBottom() {
-        this.chatContainer.scrollTop = this.chatContainer.scrollHeight;
+    
+    stopAreaSelection() {
+        console.log('Area selection mode deactivated');
     }
 }
 
-// Initialize
+// Initialize when page loads
 document.addEventListener('DOMContentLoaded', () => {
-    window.sightOS = new SightOSOverlay();
+    // Give a small delay for everything to load
+    setTimeout(() => {
+        window.overlayApp = new SightOSOverlay();
+        
+        // Make hotspot visible after initialization
+        document.getElementById('hotspot').classList.remove('hidden');
+    }, 100);
 });

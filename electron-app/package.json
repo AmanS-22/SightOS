@@ -1,15 +1,18 @@
 {
-  "name": "sightos",
+  "name": "sightos-electron",
   "version": "1.0.0",
+  "description": "SightOS AI Screen Analysis Overlay",
   "main": "src/main/main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "set ELECTRON_ENABLE_LOGGING=1 && electron ."
+    "start": "electron . --disable-gpu --disable-software-rasterizer",
+    "dev": "electron . --disable-gpu --disable-software-rasterizer --debug",
+    "install-deps": "npm install axios"
   },
+
   "dependencies": {
-    "ws": "^8.14.2"
+    "electron": "^27.0.0",
+    "axios": "^1.6.0"
   },
-  "devDependencies": {
-    "electron": "^25.0.0"
-  }
+  "author": "SightOS",
+  "license": "MIT"
 }
